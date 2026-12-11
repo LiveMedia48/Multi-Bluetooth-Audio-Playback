@@ -9,12 +9,14 @@
 - [x] Windows audio engine sums active sessions to the current default playback endpoint.
 - [x] Portable five-bus stereo DSP core with independent gain/mute and Peak/RMS meters.
 - [x] Portable DSP regression tests pass.
-- [x] Windows x64 headless build/tests pass with precompiled headers disabled.
+- [x] Windows x64 full WinUI application build passes.
+- [x] Windows ARM64 full application build passes.
+- [x] Windows x64 headless builds and native regression/watchdog tests pass.
 - [x] Windows ARM64 headless cross-build passes.
-- [ ] Final full WinUI application build after the latest mixer UI patch.
+- [x] clang-format, clang-tidy and project quality checks pass.
 - [ ] Five-phone hardware acceptance test on the target Bluetooth adapter.
 - [ ] Verify external mixer output using the laptop headphone/line-out as Windows default output.
-- [ ] Release packaging and latency/stability validation.
+- [ ] Live latency/stability validation with five real phones.
 
 ## Runtime design
 
@@ -24,4 +26,4 @@ The five-bus DSP core remains available as a portable module for future direct P
 
 ## Hardware limitation
 
-Five simultaneous A2DP Sink streams depend on Windows, the Bluetooth adapter, firmware, driver and phone support. The application can only meter and control a phone independently when Windows exposes its capture endpoint and audio session separately. The five-phone hardware test remains pending.
+Five simultaneous A2DP Sink streams depend on Windows, the Bluetooth adapter, firmware, driver and phone support. The application can only meter and control a phone independently when Windows exposes its capture endpoint and audio session separately. The source, x64/ARM64 builds and automated tests are complete; the five-phone hardware acceptance test remains pending.
