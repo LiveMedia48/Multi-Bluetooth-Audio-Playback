@@ -703,8 +703,10 @@ ListViewItem DevicePickerView::BuildDeviceListItem(apc::device_picker::DeviceSna
         apc::ui::SetTooltipText(mute, L"Mute this phone only");
         Automation::AutomationProperties::SetName(mute, L"Mute this phone only");
         mute.Toggled([weak, id](auto const& sender, auto const&) {
-            if (auto self = weak.get(); self && self->m_audioPlatform)
-                static_cast<void>(self->m_audioPlatform->SetSessionMute(std::wstring(id), sender.IsOn()));
+            if (auto self = weak.get(); self && self->m_audioPlatform) {
+                if (auto toggle = sender.try_as<ToggleSwitch>())
+                    static_cast<void>(self->m_audioPlatform->SetSessionMute(std::wstring(id), toggle.IsOn()));
+            }
         });
         Grid::SetColumn(mute, 1);
         mixerRow.Children().Append(mute);
