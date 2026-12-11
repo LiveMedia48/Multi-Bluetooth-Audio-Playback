@@ -1,1 +1,1 @@
-Verification build trigger for the five-channel Bluetooth mixer. Update this file to run the Windows x64/ARM64 build and regression suite after a source change.
+Final verification trigger after the five-channel mixer UI, per-phone faders/mute switches/live meters, compile fix and clang-format pass. Windows x64/ARM64 build and regression suite requested.
