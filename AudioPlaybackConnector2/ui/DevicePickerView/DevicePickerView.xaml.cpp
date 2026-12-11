@@ -697,10 +697,9 @@ ListViewItem DevicePickerView::BuildDeviceListItem(apc::device_picker::DeviceSna
         mute.IsOn(observation.Sample.SessionMuted);
         mute.MinWidth(48);
         mute.VerticalAlignment(VerticalAlignment::Center);
-        mute.OffContent(L"ON");
-        mute.OnContent(L"MUTE");
         mute.IsEnabled(observation.Sample.SessionFound);
         apc::ui::SetTooltipText(mute, L"Mute this phone only");
+        Automation::AutomationProperties::SetName(mute, L"Mute this phone only");
         mute.Toggled([weak, id](auto const& sender, auto const&) {
             if (auto self = weak.get(); self && self->m_audioPlatform)
                 static_cast<void>(self->m_audioPlatform->SetSessionMute(std::wstring(id), sender.IsOn()));
