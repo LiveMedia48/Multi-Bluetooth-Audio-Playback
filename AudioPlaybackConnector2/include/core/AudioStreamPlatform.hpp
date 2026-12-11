@@ -3,6 +3,7 @@
 #include <core/AudioStreamRecoveryPolicy.hpp>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 /*------------------------------------------------------------------------------------------------------------*/
@@ -30,6 +31,10 @@ public:
 
     // Returns false when the session could not be found or changed.
     [[nodiscard]] virtual bool SetSessionMute(std::wstring const& deviceId, bool muted) = 0;
+
+    // Per-phone Windows audio-session fader; Windows performs the final stereo summing.
+    [[nodiscard]] virtual std::optional<float> GetSessionVolume(std::wstring const&) { return std::nullopt; }
+    [[nodiscard]] virtual bool SetSessionVolume(std::wstring const&, float) { return false; }
 };
 
 [[nodiscard]] std::unique_ptr<AudioStreamPlatform> CreateWindowsAudioStreamPlatform();
