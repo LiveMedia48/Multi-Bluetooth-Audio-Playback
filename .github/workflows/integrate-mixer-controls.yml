@@ -1,0 +1,218 @@
+name: Integrate five-channel Bluetooth mixer controls
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/integrate-mixer-controls.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Add independent per-phone faders, mute switches and live meters
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("AudioPlaybackConnector2/include/core/AudioStreamPlatform.hpp")
+          s = p.read_text()
+          old = "#include <memory>\n#include <string>"
+          assert old in s
+          s = s.replace(old, "#include <memory>\n#include <optional>\n#include <string>", 1)
+          old = "    [[nodiscard]] virtual bool SetSessionMute(std::wstring const& deviceId, bool muted) = 0;\n"
+          assert old in s
+          s = s.replace(old, old + "\n    // Per-phone Windows audio-session fader; Windows performs the final stereo summing.\n    [[nodiscard]] virtual std::optional<float> GetSessionVolume(std::wstring const&) { return std::nullopt; }\n    [[nodiscard]] virtual bool SetSessionVolume(std::wstring const&, float) { return false; }\n", 1)
+          p.write_text(s)
+
+          p = Path("AudioPlaybackConnector2/src/core/WindowsAudioStreamPlatform.cpp")
+          s = p.read_text()
+          s = s.replace("#include <optional>\n", "#include <optional>\n#include <cmath>\n", 1)
+          needle = """    [[nodiscard]] bool SetSessionMute(std::wstring const& deviceId, bool muted) override {
+          auto const binding = m_bindings.find(deviceId);
+          if (binding == m_bindings.end()) return false;
+          auto enumerator = Enumerator();
+          if (!enumerator) return false;
+          auto const session = FindSession(enumerator.get(), binding->second);
+          wil::com_ptr_nothrow<ISimpleAudioVolume> volume;
+          if (!session.Control || FAILED(session.Control.query_to(&volume)) || !volume) return false;
+          return SUCCEEDED(volume->SetMute(muted ? TRUE : FALSE, nullptr));
+      }
+"""
+          if needle not in s:
+              needle = """    [[nodiscard]] bool SetSessionMute(std::wstring const& deviceId, bool muted) override {
+        auto const binding = m_bindings.find(deviceId);
+        if (binding == m_bindings.end()) return false;
+        auto enumerator = Enumerator();
+        if (!enumerator) return false;
+        auto const session = FindSession(enumerator.get(), binding->second);
+        wil::com_ptr_nothrow<ISimpleAudioVolume> volume;
+        if (!session.Control || FAILED(session.Control.query_to(&volume)) || !volume) return false;
+        return SUCCEEDED(volume->SetMute(muted ? TRUE : FALSE, nullptr));
+    }
+"""
+          assert needle in s
+          add = """
+    [[nodiscard]] std::optional<float> GetSessionVolume(std::wstring const& deviceId) override {
+        auto const binding = m_bindings.find(deviceId);
+        if (binding == m_bindings.end()) return std::nullopt;
+        auto enumerator = Enumerator();
+        if (!enumerator) return std::nullopt;
+        auto const session = FindSession(enumerator.get(), binding->second);
+        wil::com_ptr_nothrow<ISimpleAudioVolume> volume;
+        float value = 1.0F;
+        if (!session.Control || FAILED(session.Control.query_to(&volume)) || !volume ||
+            FAILED(volume->GetMasterVolume(&value))) return std::nullopt;
+        return std::clamp(value, 0.0F, 1.0F);
+    }
+
+    [[nodiscard]] bool SetSessionVolume(std::wstring const& deviceId, float value) override {
+        if (!std::isfinite(value) || value < 0.0F || value > 1.0F) return false;
+        auto const binding = m_bindings.find(deviceId);
+        if (binding == m_bindings.end()) return false;
+        auto enumerator = Enumerator();
+        if (!enumerator) return false;
+        auto const session = FindSession(enumerator.get(), binding->second);
+        wil::com_ptr_nothrow<ISimpleAudioVolume> volume;
+        if (!session.Control || FAILED(session.Control.query_to(&volume)) || !volume) return false;
+        return SUCCEEDED(volume->SetMasterVolume(value, nullptr));
+    }
+
+"""
+          s = s.replace(needle, needle + add, 1)
+          p.write_text(s)
+
+          p = Path("AudioPlaybackConnector2/ui/DevicePickerView/DevicePickerView.xaml.h")
+          s = p.read_text()
+          s = s.replace("#include <core/StringResources.hpp>", "#include <core/StringResources.hpp>\n#include <core/AudioStreamPlatform.hpp>", 1)
+          s = s.replace("    void SetRefreshIndicators(bool refreshing, bool blockingRefresh);\n",
+                        "    void SetRefreshIndicators(bool refreshing, bool blockingRefresh);\n    void RefreshMixerMeters() noexcept;\n", 1)
+          s = s.replace("    util::LogSink m_log;\n",
+                        "    util::LogSink m_log;\n    std::unique_ptr<apc::audio::AudioStreamPlatform> m_audioPlatform;\n    winrt::Microsoft::UI::Xaml::DispatcherTimer m_meterTimer{nullptr};\n", 1)
+          p.write_text(s)
+
+          p = Path("AudioPlaybackConnector2/ui/DevicePickerView/DevicePickerView.xaml.cpp")
+          s = p.read_text()
+          s = s.replace("""DevicePickerView::DevicePickerView() {
+    InitializeComponent();
+    auto weak = get_weak();
+""", """DevicePickerView::DevicePickerView() {
+    InitializeComponent();
+    m_audioPlatform = apc::audio::CreateWindowsAudioStreamPlatform();
+    auto weak = get_weak();
+    m_meterTimer = winrt::Microsoft::UI::Xaml::DispatcherTimer();
+    m_meterTimer.Interval(std::chrono::milliseconds(100));
+    m_meterTimer.Tick([weak](auto const&, auto const&) {
+        if (auto self = weak.get()) self->RefreshMixerMeters();
+    });
+""", 1)
+          s = s.replace("""DevicePickerView::~DevicePickerView() {
+    m_refreshCancellation.request_stop();
+}
+""", """DevicePickerView::~DevicePickerView() {
+    m_refreshCancellation.request_stop();
+    if (m_meterTimer) m_meterTimer.Stop();
+}
+""", 1)
+          s = s.replace("    primary.IsEnabled(device.IsAvailable && !isBusy);\n",
+                        "    primary.IsEnabled(device.IsAvailable && !isBusy &&\n                      (device.IsConnected || m_viewState.ConnectedDeviceCount < 5));\n", 1)
+          old = """    item.Content(grid);
+    item.Tag(box_value(winrt::hstring(device.Id)));
+"""
+          assert old in s
+          new = """    auto rowContent = StackPanel();
+    rowContent.Spacing(2);
+    rowContent.Children().Append(grid);
+    if (device.IsConnected && m_audioPlatform) {
+        const auto observation = m_audioPlatform->Observe(device.Id);
+        const auto currentVolume = m_audioPlatform->GetSessionVolume(device.Id).value_or(1.0F);
+        auto mixerRow = Grid();
+        mixerRow.Margin({8, 0, 8, 4});
+        mixerRow.ColumnSpacing(8);
+        mixerRow.ColumnDefinitions().Append(ColumnDefinition());
+        mixerRow.ColumnDefinitions().Append(ColumnDefinition());
+        mixerRow.ColumnDefinitions().GetAt(1).Width(GridLengthHelper::Auto());
+        auto fader = Slider();
+        fader.Minimum(0.0);
+        fader.Maximum(100.0);
+        fader.Value(static_cast<double>(currentVolume * 100.0F));
+        fader.MinWidth(100);
+        fader.VerticalAlignment(VerticalAlignment::Center);
+        fader.StepFrequency(1.0);
+        fader.IsEnabled(observation.Sample.SessionFound);
+        apc::ui::SetTooltipText(fader, L"Channel volume");
+        fader.ValueChanged([weak, id](auto const&, Primitives::RangeBaseValueChangedEventArgs const& args) {
+            if (auto self = weak.get(); self && self->m_audioPlatform)
+                static_cast<void>(self->m_audioPlatform->SetSessionVolume(
+                    std::wstring(id), static_cast<float>(args.NewValue() / 100.0)));
+        });
+        mixerRow.Children().Append(fader);
+        auto mute = ToggleSwitch();
+        mute.IsOn(observation.Sample.SessionMuted);
+        mute.MinWidth(48);
+        mute.VerticalAlignment(VerticalAlignment::Center);
+        mute.OffContent(L"ON");
+        mute.OnContent(L"MUTE");
+        mute.IsEnabled(observation.Sample.SessionFound);
+        apc::ui::SetTooltipText(mute, L"Mute this phone only");
+        mute.Toggled([weak, id](auto const& sender, auto const&) {
+            if (auto self = weak.get(); self && self->m_audioPlatform)
+                static_cast<void>(self->m_audioPlatform->SetSessionMute(std::wstring(id), sender.IsOn()));
+        });
+        Grid::SetColumn(mute, 1);
+        mixerRow.Children().Append(mute);
+        rowContent.Children().Append(mixerRow);
+        auto meter = ProgressBar();
+        meter.Height(4);
+        meter.Margin({8, 0, 8, 4});
+        meter.Minimum(0.0);
+        meter.Maximum(100.0);
+        meter.Value(static_cast<double>(observation.Sample.Peak * 100.0F));
+        meter.Tag(box_value(id));
+        rowContent.Children().Append(meter);
+    }
+    item.Content(rowContent);
+    item.Tag(box_value(winrt::hstring(device.Id)));
+"""
+          s = s.replace(old, new, 1)
+          needle = "void DevicePickerView::ApplyGlobalActionState(bool visible, bool enabled) {\n"
+          assert needle in s
+          meter = """void DevicePickerView::RefreshMixerMeters() noexcept {
+    if (!m_audioPlatform || m_preparedForRelease || !m_presentationActive) return;
+    try {
+        for (auto const& entry : DeviceList().Items()) {
+            auto item = entry.try_as<ListViewItem>();
+            if (!item) continue;
+            auto content = item.Content().try_as<StackPanel>();
+            if (!content || content.Children().Size() < 3) continue;
+            auto meter = content.Children().GetAt(2).try_as<ProgressBar>();
+            if (!meter || !meter.Tag()) continue;
+            auto id = unbox_value<winrt::hstring>(meter.Tag());
+            const auto sample = m_audioPlatform->Observe(std::wstring(id)).Sample;
+            meter.Value(std::clamp(static_cast<double>(sample.Peak) * 100.0, 0.0, 100.0));
+        }
+    } catch (...) {
+        m_log.Trace(L"[DevicePickerView] mixer meter refresh skipped");
+    }
+}
+
+"""
+          s = s.replace(needle, meter + needle, 1)
+          p.write_text(s)
+
+          print("Mixer UI and per-session volume integration patched.")
+          PY
+          git add AudioPlaybackConnector2
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add five-channel per-phone mixer controls"
+          git push origin HEAD:main
