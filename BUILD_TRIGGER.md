@@ -1,1 +1,1 @@
-Final verification trigger after the five-channel mixer UI, per-phone faders/mute switches/live meters, compile fix and clang-format pass. Windows x64/ARM64 build and regression suite requested.
+Final verification trigger: per-phone faders, mute switch event sender fix, live meters, five-device cap, clang-format, and Windows x64/ARM64 builds plus headless regression suite.
