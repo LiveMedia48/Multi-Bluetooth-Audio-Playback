@@ -1,6 +1,7 @@
 #pragma once
 
 #include <core/StringResources.hpp>
+#include <core/AudioStreamPlatform.hpp>
 #include <memory>
 
 #include <util/Logger.hpp>
@@ -63,8 +64,11 @@ private:
     BuildDeviceListItem(apc::device_picker::DeviceSnapshotItem const& device);
     void ApplyGlobalActionState(bool visible, bool enabled);
     void SetRefreshIndicators(bool refreshing, bool blockingRefresh);
+    void RefreshMixerMeters() noexcept;
 
     util::LogSink m_log;
+    std::unique_ptr<apc::audio::AudioStreamPlatform> m_audioPlatform;
+    winrt::Microsoft::UI::Xaml::DispatcherTimer m_meterTimer{nullptr};
     std::shared_ptr<StringResources const> m_strings;
     std::weak_ptr<apc::app::AppController> m_appController;
     DevicePickerViewState m_viewState;
