@@ -1,29 +1,36 @@
 # Multi-Bluetooth Audio Playback
 
-Windows desktop development project for receiving Bluetooth phone audio and mixing up to five independent stereo inputs to the laptop headphone/line-out.
+Windows desktop app for connecting Bluetooth phones through Windows A2DP Sink / `AudioPlaybackConnection`, with up to five independently controlled phone channels.
 
-## Five-channel mixer core
-- Five independent stereo input buses.
-- Per-channel gain and mute; muting does not disconnect a Bluetooth device.
-- Master gain and mute.
-- Per-channel and master Peak/RMS meters and clipping indication.
-- Non-finite sample sanitization and output limiting.
-- Allocation-free C++20 processing callback.
+## Mixer controls
 
-See [mixer documentation](docs/FIVE_CHANNEL_MIXER.md) and [implementation status](MULTI_DEVICE_STATUS.md).
+- Five-channel connection target in the device picker.
+- Per-phone Windows audio-session volume fader.
+- Independent per-phone mute; muting does not disconnect the phone.
+- Per-phone live input peak meter from the Bluetooth capture endpoint.
+- Simultaneous audio sessions are summed by the Windows audio engine and sent to the current default Windows playback device. Set the laptop headphone/line-out as the Windows default output to feed an external mixer.
+- The picker prevents starting a sixth connection.
 
-## Windows Bluetooth limitation
-Windows `AudioPlaybackConnection` manages connection lifecycle; it does not automatically expose five independent decoded PCM buffers. A Windows Bluetooth ingress implementation must provide one separately addressable PCM stream per phone before independent meters, faders and mute can work. Windows version, adapter firmware, driver and A2DP Sink support determine whether five simultaneous phone streams are possible.
+## Bluetooth compatibility
 
-The DSP core and portable tests are implemented. Windows PCM ingress, WASAPI render, mixer UI, Windows build and five-phone hardware validation are not complete. This is development source, not an installable release.
+Five simultaneous A2DP Sink streams depend on Windows, the Bluetooth adapter, firmware, driver and phone support. The application can control separate sessions only when Windows exposes them as separate active audio sessions. Five-phone hardware validation has not yet been performed; do not treat the five-device target as guaranteed on every laptop.
 
-## Build
-The Windows application uses Visual Studio 2022, Windows SDK, Windows App SDK and C++/WinRT. Open `AudioPlaybackConnector2.slnx` and follow `docs/BUILD.md`.
+## Implementation
 
-Run the portable test with a C++20 compiler:
+- `AudioPlaybackConnector2/src/core/WindowsAudioStreamPlatform.cpp` discovers each phone's Bluetooth capture endpoint and associated Windows audio session; it reads input peak level and applies per-session volume/mute.
+- `AudioPlaybackConnector2/ui/DevicePickerView/DevicePickerView.xaml.cpp` renders the per-phone faders, mute switches and live meters.
+- `AudioPlaybackConnector2/include/audio/FiveChannelMixer.hpp` and `src/audio/FiveChannelMixer.cpp` contain a portable, allocation-free five-bus stereo DSP core with independent gain/mute and Peak/RMS meters. The current Windows app uses Windows' native session mixer rather than duplicating the system audio engine.
+
+## Build and tests
+
+Open `AudioPlaybackConnector2.slnx` in Visual Studio 2022 with the Windows SDK, Windows App SDK, C++/WinRT and vcpkg dependencies restored. The Windows Actions workflow builds x64 and ARM64 and runs the upstream headless regression suite.
+
+Portable DSP regression test:
+
 ```bash
 ./tests/run-five-channel-mixer-tests.sh
 ```
 
 ## License
-See [LICENSE](LICENSE) and upstream attribution in the source tree.
+
+See [LICENSE](LICENSE) and the upstream attribution in the source tree.
