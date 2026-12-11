@@ -9,6 +9,7 @@
 #include <wil/resource.h>
 
 #include <optional>
+#include <cmath>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -121,6 +122,32 @@ public:
         wil::com_ptr_nothrow<ISimpleAudioVolume> volume;
         if (!session.Control || FAILED(session.Control.query_to(&volume)) || !volume) return false;
         return SUCCEEDED(volume->SetMute(muted ? TRUE : FALSE, nullptr));
+    }
+
+    
+    [[nodiscard]] std::optional<float> GetSessionVolume(std::wstring const& deviceId) override {
+        auto const binding = m_bindings.find(deviceId);
+        if (binding == m_bindings.end()) return std::nullopt;
+        auto enumerator = Enumerator();
+        if (!enumerator) return std::nullopt;
+        auto const session = FindSession(enumerator.get(), binding->second);
+        wil::com_ptr_nothrow<ISimpleAudioVolume> volume;
+        float value = 1.0F;
+        if (!session.Control || FAILED(session.Control.query_to(&volume)) || !volume ||
+            FAILED(volume->GetMasterVolume(&value))) return std::nullopt;
+        return std::clamp(value, 0.0F, 1.0F);
+    }
+
+    [[nodiscard]] bool SetSessionVolume(std::wstring const& deviceId, float value) override {
+        if (!std::isfinite(value) || value < 0.0F || value > 1.0F) return false;
+        auto const binding = m_bindings.find(deviceId);
+        if (binding == m_bindings.end()) return false;
+        auto enumerator = Enumerator();
+        if (!enumerator) return false;
+        auto const session = FindSession(enumerator.get(), binding->second);
+        wil::com_ptr_nothrow<ISimpleAudioVolume> volume;
+        if (!session.Control || FAILED(session.Control.query_to(&volume)) || !volume) return false;
+        return SUCCEEDED(volume->SetMasterVolume(value, nullptr));
     }
 
 private:
