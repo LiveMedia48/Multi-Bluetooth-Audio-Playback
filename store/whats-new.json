@@ -1,0 +1,13 @@
+{
+  "version": "0.9.3",
+  "locales": {
+    "en": "Fixes connections that stay silent: the app now detects when a phone is playing but no sound arrives, and restores audio by itself without reconnecting. \"Restart audio\" under Help does the same on demand. The manual reconnect button is no longer needed and has been removed.",
+    "de": "Behebt stumme Verbindungen: Die App erkennt jetzt, wenn das Handy abspielt, aber kein Ton ankommt, und stellt den Ton selbst wieder her, ohne neu zu verbinden. „Audio neu anstoßen“ unter Hilfe macht dasselbe auf Wunsch. Die Schaltfläche „Neu verbinden“ wird nicht mehr gebraucht und wurde entfernt.",
+    "fr": "Corrige les connexions muettes : l'application détecte désormais qu'un téléphone lit de l'audio sans qu'aucun son n'arrive, et rétablit le son d'elle-même sans reconnexion. « Relancer l'audio » dans l'Aide fait la même chose à la demande. Le bouton de reconnexion manuelle n'est plus nécessaire et a été supprimé.",
+    "es": "Corrige las conexiones que se quedan en silencio: la aplicación detecta ahora cuándo el teléfono reproduce pero no llega sonido, y restablece el audio por sí sola sin volver a conectar. «Reiniciar audio» en Ayuda hace lo mismo cuando lo necesites. El botón de reconexión manual ya no es necesario y se ha eliminado.",
+    "ja": "無音のままになる接続を修正しました。スマートフォンが再生中なのに音が届かない状態をアプリが検出し、再接続なしで自動的に音声を復旧します。ヘルプの「オーディオを再開」から手動でも実行できます。手動の再接続ボタンは不要になったため削除しました。",
+    "ko": "소리가 나지 않는 연결 문제를 수정했습니다. 휴대폰이 재생 중인데 소리가 들리지 않는 상태를 앱이 감지하여 다시 연결하지 않고 자동으로 오디오를 복구합니다. 도움말의 \"오디오 다시 시작\"으로 직접 실행할 수도 있습니다. 수동 다시 연결 버튼은 더 이상 필요하지 않아 제거했습니다.",
+    "zh-Hans": "修复了连接后没有声音的问题：应用现在能检测到手机正在播放但没有声音传入的情况，并在不重新连接的前提下自动恢复音频。也可以在“帮助”中使用“重新启动音频”手动执行。不再需要的手动重新连接按钮已移除。",
+    "zh-Hant": "修正了連線後沒有聲音的問題：應用程式現在能偵測到手機正在播放但沒有聲音傳入的情況，並在不重新連線的情況下自動恢復音訊。也可以在「說明」中使用「重新啟動音訊」手動執行。不再需要的手動重新連線按鈕已移除。"
+  }
+}
