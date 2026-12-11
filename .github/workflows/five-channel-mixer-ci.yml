@@ -1,0 +1,26 @@
+name: Five-channel mixer CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  dsp-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install compiler
+        run: sudo apt-get update && sudo apt-get install -y g++
+      - name: Run five-channel DSP regression tests
+        run: bash tests/run-five-channel-mixer-tests.sh
+      - name: Validate Visual Studio project XML
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          for path in [
+              "AudioPlaybackConnector2.CoreRuntime/AudioPlaybackConnector2.CoreRuntime.vcxproj",
+              "AudioPlaybackConnector2/AudioPlaybackConnector2.vcxproj",
+          ]:
+              ET.parse(path)
+              print("XML PASS:", path)
+          PY
