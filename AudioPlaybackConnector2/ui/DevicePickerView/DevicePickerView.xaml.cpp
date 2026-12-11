@@ -492,8 +492,10 @@ bool DevicePickerView::InvalidateDeviceInventory() {
 void DevicePickerView::SetPresentationActive(bool active) noexcept {
     m_presentationActive = active;
     if (m_meterTimer) {
-        if (active) m_meterTimer.Start();
-        else m_meterTimer.Stop();
+        if (active)
+            m_meterTimer.Start();
+        else
+            m_meterTimer.Stop();
     }
     if (!active) StopNavigationAnimation();
 }
@@ -578,8 +580,7 @@ ListViewItem DevicePickerView::BuildDeviceListItem(apc::device_picker::DeviceSna
     primary.BorderThickness({0, 0, 0, 0});
     primary.Padding({8, 6, 8, 6});
     primary.MinHeight(36);
-    primary.IsEnabled(device.IsAvailable && !isBusy &&
-                      (device.IsConnected || m_viewState.ConnectedDeviceCount < 5));
+    primary.IsEnabled(device.IsAvailable && !isBusy && (device.IsConnected || m_viewState.ConnectedDeviceCount < 5));
     apc::ui::SetButtonLabel(
         primary,
         winrt::hstring(std::format(L"{}: {}",
@@ -690,8 +691,8 @@ ListViewItem DevicePickerView::BuildDeviceListItem(apc::device_picker::DeviceSna
         Automation::AutomationProperties::SetName(fader, L"Channel volume");
         fader.ValueChanged([weak, id](auto const&, Primitives::RangeBaseValueChangedEventArgs const& args) {
             if (auto self = weak.get(); self && self->m_audioPlatform)
-                static_cast<void>(self->m_audioPlatform->SetSessionVolume(
-                    std::wstring(id), static_cast<float>(args.NewValue() / 100.0)));
+                static_cast<void>(self->m_audioPlatform->SetSessionVolume(std::wstring(id),
+                                                                          static_cast<float>(args.NewValue() / 100.0)));
         });
         mixerRow.Children().Append(fader);
         auto mute = ToggleSwitch();
@@ -743,7 +744,8 @@ void DevicePickerView::RefreshMixerMeters() noexcept {
                     fader.IsEnabled(sample.SessionFound);
                     mute.IsEnabled(sample.SessionFound);
                     if (sample.SessionFound && !wasEnabled) {
-                        fader.Value(static_cast<double>(m_audioPlatform->GetSessionVolume(std::wstring(id)).value_or(1.0F) * 100.0F));
+                        fader.Value(static_cast<double>(
+                            m_audioPlatform->GetSessionVolume(std::wstring(id)).value_or(1.0F) * 100.0F));
                         mute.IsOn(sample.SessionMuted);
                     }
                 }

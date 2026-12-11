@@ -126,7 +126,6 @@ public:
         return SUCCEEDED(volume->SetMute(muted ? TRUE : FALSE, nullptr));
     }
 
-    
     [[nodiscard]] std::optional<float> GetSessionVolume(std::wstring const& deviceId) override {
         auto const binding = m_bindings.find(deviceId);
         if (binding == m_bindings.end()) return std::nullopt;
@@ -136,7 +135,8 @@ public:
         wil::com_ptr_nothrow<ISimpleAudioVolume> volume;
         float value = 1.0F;
         if (!session.Control || FAILED(session.Control.query_to(&volume)) || !volume ||
-            FAILED(volume->GetMasterVolume(&value))) return std::nullopt;
+            FAILED(volume->GetMasterVolume(&value)))
+            return std::nullopt;
         return std::clamp(value, 0.0F, 1.0F);
     }
 
