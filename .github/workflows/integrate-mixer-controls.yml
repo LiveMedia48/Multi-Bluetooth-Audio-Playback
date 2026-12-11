@@ -3,8 +3,6 @@ name: Integrate five-channel Bluetooth mixer controls
 on:
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/integrate-mixer-controls.yml'
   workflow_dispatch:
 
 permissions:
