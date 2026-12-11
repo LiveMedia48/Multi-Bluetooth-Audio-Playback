@@ -8,8 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main]
-    paths: ['BUILD_TRIGGER.md']
+    branches: [main, develop]
   pull_request:
     branches: [main, develop]
 
