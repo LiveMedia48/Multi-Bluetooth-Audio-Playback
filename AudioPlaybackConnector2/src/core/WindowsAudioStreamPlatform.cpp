@@ -1,6 +1,8 @@
 #include <core/AudioStreamPlatform.hpp>
 
 #include <windows.h>
+
+#include <algorithm>
 #include <audiopolicy.h>
 #include <devicetopology.h>
 #include <endpointvolume.h>

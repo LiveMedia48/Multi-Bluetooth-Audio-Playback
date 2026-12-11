@@ -11,6 +11,7 @@
 
 #include <app/AppController.hpp>
 #include <DevicePickerView.g.h>
+#include <winrt/Microsoft.UI.Xaml.h>
 #include <ui/DevicePickerViewState.hpp>
 #include <winrt/Microsoft.UI.Xaml.Media.Animation.h>
 #include <chrono>

@@ -16,6 +16,7 @@
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.ViewManagement.h>
 #include <cwctype>
+#include <algorithm>
 
 using namespace winrt;
 using namespace winrt::Microsoft::UI::Xaml;
@@ -733,6 +734,20 @@ void DevicePickerView::RefreshMixerMeters() noexcept {
             if (!meter || !meter.Tag()) continue;
             auto id = unbox_value<winrt::hstring>(meter.Tag());
             const auto sample = m_audioPlatform->Observe(std::wstring(id)).Sample;
+            auto mixerRow = content.Children().GetAt(1).try_as<Grid>();
+            if (mixerRow && mixerRow.Children().Size() >= 2) {
+                auto fader = mixerRow.Children().GetAt(0).try_as<Slider>();
+                auto mute = mixerRow.Children().GetAt(1).try_as<ToggleSwitch>();
+                if (fader && mute) {
+                    const bool wasEnabled = fader.IsEnabled();
+                    fader.IsEnabled(sample.SessionFound);
+                    mute.IsEnabled(sample.SessionFound);
+                    if (sample.SessionFound && !wasEnabled) {
+                        fader.Value(static_cast<double>(m_audioPlatform->GetSessionVolume(std::wstring(id)).value_or(1.0F) * 100.0F));
+                        mute.IsOn(sample.SessionMuted);
+                    }
+                }
+            }
             meter.Value(std::clamp(static_cast<double>(sample.Peak) * 100.0, 0.0, 100.0));
         }
     } catch (...) {
