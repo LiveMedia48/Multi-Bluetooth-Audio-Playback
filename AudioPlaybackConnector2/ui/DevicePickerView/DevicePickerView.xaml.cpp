@@ -687,6 +687,7 @@ ListViewItem DevicePickerView::BuildDeviceListItem(apc::device_picker::DeviceSna
         fader.StepFrequency(1.0);
         fader.IsEnabled(observation.Sample.SessionFound);
         apc::ui::SetTooltipText(fader, L"Channel volume");
+        Automation::AutomationProperties::SetName(fader, L"Channel volume");
         fader.ValueChanged([weak, id](auto const&, Primitives::RangeBaseValueChangedEventArgs const& args) {
             if (auto self = weak.get(); self && self->m_audioPlatform)
                 static_cast<void>(self->m_audioPlatform->SetSessionVolume(
