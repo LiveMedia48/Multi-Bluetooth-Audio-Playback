@@ -490,6 +490,10 @@ bool DevicePickerView::InvalidateDeviceInventory() {
 
 void DevicePickerView::SetPresentationActive(bool active) noexcept {
     m_presentationActive = active;
+    if (m_meterTimer) {
+        if (active) m_meterTimer.Start();
+        else m_meterTimer.Stop();
+    }
     if (!active) StopNavigationAnimation();
 }
 
