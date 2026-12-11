@@ -73,7 +73,14 @@ namespace winrt::AudioPlaybackConnector2::implementation {
 
 DevicePickerView::DevicePickerView() {
     InitializeComponent();
+    m_audioPlatform = apc::audio::CreateWindowsAudioStreamPlatform();
     auto weak = get_weak();
+    m_meterTimer = winrt::Microsoft::UI::Xaml::DispatcherTimer();
+    m_meterTimer.Interval(std::chrono::milliseconds(100));
+    m_meterTimer.Tick([weak](auto const&, auto const&) {
+        if (auto self = weak.get()) self->RefreshMixerMeters();
+    });
+    m_meterTimer.Start();
     RootGrid().SizeChanged([weak](auto const&, SizeChangedEventArgs const& args) {
         if (auto self = weak.get(); self && self->m_navigationAnimation) {
             Media::RectangleGeometry clip;
@@ -180,6 +187,7 @@ DevicePickerView::DevicePickerView() {
 
 DevicePickerView::~DevicePickerView() {
     m_refreshCancellation.request_stop();
+    if (m_meterTimer) m_meterTimer.Stop();
 }
 
 void DevicePickerView::Initialize(std::weak_ptr<apc::app::AppController> controller,
@@ -565,7 +573,8 @@ ListViewItem DevicePickerView::BuildDeviceListItem(apc::device_picker::DeviceSna
     primary.BorderThickness({0, 0, 0, 0});
     primary.Padding({8, 6, 8, 6});
     primary.MinHeight(36);
-    primary.IsEnabled(device.IsAvailable && !isBusy);
+    primary.IsEnabled(device.IsAvailable && !isBusy &&
+                      (device.IsConnected || m_viewState.ConnectedDeviceCount < 5));
     apc::ui::SetButtonLabel(
         primary,
         winrt::hstring(std::format(L"{}: {}",
@@ -652,9 +661,79 @@ ListViewItem DevicePickerView::BuildDeviceListItem(apc::device_picker::DeviceSna
     });
     Grid::SetColumn(optionsButton, 1);
     grid.Children().Append(optionsButton);
-    item.Content(grid);
+    auto rowContent = StackPanel();
+    rowContent.Spacing(2);
+    rowContent.Children().Append(grid);
+    if (device.IsConnected && m_audioPlatform) {
+        const auto observation = m_audioPlatform->Observe(device.Id);
+        const auto currentVolume = m_audioPlatform->GetSessionVolume(device.Id).value_or(1.0F);
+        auto mixerRow = Grid();
+        mixerRow.Margin({8, 0, 8, 4});
+        mixerRow.ColumnSpacing(8);
+        mixerRow.ColumnDefinitions().Append(ColumnDefinition());
+        mixerRow.ColumnDefinitions().Append(ColumnDefinition());
+        mixerRow.ColumnDefinitions().GetAt(1).Width(GridLengthHelper::Auto());
+        auto fader = Slider();
+        fader.Minimum(0.0);
+        fader.Maximum(100.0);
+        fader.Value(static_cast<double>(currentVolume * 100.0F));
+        fader.MinWidth(100);
+        fader.VerticalAlignment(VerticalAlignment::Center);
+        fader.StepFrequency(1.0);
+        fader.IsEnabled(observation.Sample.SessionFound);
+        apc::ui::SetTooltipText(fader, L"Channel volume");
+        fader.ValueChanged([weak, id](auto const&, Primitives::RangeBaseValueChangedEventArgs const& args) {
+            if (auto self = weak.get(); self && self->m_audioPlatform)
+                static_cast<void>(self->m_audioPlatform->SetSessionVolume(
+                    std::wstring(id), static_cast<float>(args.NewValue() / 100.0)));
+        });
+        mixerRow.Children().Append(fader);
+        auto mute = ToggleSwitch();
+        mute.IsOn(observation.Sample.SessionMuted);
+        mute.MinWidth(48);
+        mute.VerticalAlignment(VerticalAlignment::Center);
+        mute.OffContent(L"ON");
+        mute.OnContent(L"MUTE");
+        mute.IsEnabled(observation.Sample.SessionFound);
+        apc::ui::SetTooltipText(mute, L"Mute this phone only");
+        mute.Toggled([weak, id](auto const& sender, auto const&) {
+            if (auto self = weak.get(); self && self->m_audioPlatform)
+                static_cast<void>(self->m_audioPlatform->SetSessionMute(std::wstring(id), sender.IsOn()));
+        });
+        Grid::SetColumn(mute, 1);
+        mixerRow.Children().Append(mute);
+        rowContent.Children().Append(mixerRow);
+        auto meter = ProgressBar();
+        meter.Height(4);
+        meter.Margin({8, 0, 8, 4});
+        meter.Minimum(0.0);
+        meter.Maximum(100.0);
+        meter.Value(static_cast<double>(observation.Sample.Peak * 100.0F));
+        meter.Tag(box_value(id));
+        rowContent.Children().Append(meter);
+    }
+    item.Content(rowContent);
     item.Tag(box_value(winrt::hstring(device.Id)));
     return item;
+}
+
+void DevicePickerView::RefreshMixerMeters() noexcept {
+    if (!m_audioPlatform || m_preparedForRelease || !m_presentationActive) return;
+    try {
+        for (auto const& entry : DeviceList().Items()) {
+            auto item = entry.try_as<ListViewItem>();
+            if (!item) continue;
+            auto content = item.Content().try_as<StackPanel>();
+            if (!content || content.Children().Size() < 3) continue;
+            auto meter = content.Children().GetAt(2).try_as<ProgressBar>();
+            if (!meter || !meter.Tag()) continue;
+            auto id = unbox_value<winrt::hstring>(meter.Tag());
+            const auto sample = m_audioPlatform->Observe(std::wstring(id)).Sample;
+            meter.Value(std::clamp(static_cast<double>(sample.Peak) * 100.0, 0.0, 100.0));
+        }
+    } catch (...) {
+        m_log.Trace(L"[DevicePickerView] mixer meter refresh skipped");
+    }
 }
 
 void DevicePickerView::ApplyGlobalActionState(bool visible, bool enabled) {
